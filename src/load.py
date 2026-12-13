@@ -1,7 +1,8 @@
 """Addım 3: CSV -> ulduz sxemi. SQLAlchemy, bütün sorğular parametrli (:ad).
 
 Ardıcıllıq: DDL -> dim_branch, dim_film, dim_viewer (ilkin versiya) -> stg_events
--> dim_date (data aralığı) -> fact_ticket_sales (point-in-time join).
+-> dim_date (data aralığı). Fakt cədvəli SCD2-dən SONRA build_fact.py ilə qurulur:
+DuckDB FK-ya istinad olunan dim_viewer sətrini UPDATE etməyə icazə vermir (DECISIONS.md, Q4).
 """
 import csv
 import time
@@ -57,24 +58,12 @@ def main():
             FROM range(CAST(:lo AS TIMESTAMP), CAST(:hi AS TIMESTAMP) + INTERVAL 1 DAY, INTERVAL 1 DAY) t(d)
         """), {"lo": lo, "hi": hi})
 
-        conn.execute(text("""
-            INSERT INTO fact_ticket_sales
-            SELECT s.event_id, CAST(strftime(s.event_date, '%Y%m%d') AS INTEGER), v.viewer_key,
-                   f.film_key, b.branch_key, s.quantity, f.price, s.quantity * f.price
-            FROM stg_events s
-            JOIN dim_film f   ON f.film_id = s.film_id
-            JOIN dim_branch b ON b.branch_name = s.branch
-            JOIN dim_viewer v ON v.person_id = s.person_id
-                             AND s.event_date >= v.valid_from AND s.event_date < v.valid_to
-        """))
-
         print(f"Data aralığı: {lo} — {hi}")
         print(f"{'Cədvəl':<20}{'Sətir':>8}")
-        for t in ["dim_date", "dim_branch", "dim_film", "dim_viewer", "stg_events", "fact_ticket_sales"]:
+        for t in ["dim_date", "dim_branch", "dim_film", "dim_viewer", "stg_events"]:
             n = conn.execute(text(f"SELECT COUNT(*) FROM {t}")).scalar()  # cədvəl adı sabit siyahıdan
             print(f"{t:<20}{n:>8}")
-        rev = conn.execute(text("SELECT SUM(revenue) FROM fact_ticket_sales")).scalar()
-        print(f"Ümumi gəlir: {rev:,.2f}   Müddət: {time.perf_counter() - t0:.1f} s")
+        print(f"Müddət: {time.perf_counter() - t0:.1f} s")
 
 
 if __name__ == "__main__":
