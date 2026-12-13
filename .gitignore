@@ -1,0 +1,10 @@
+# Xam data və baza repoya yüklənmir
+data/
+*.csv
+*.duckdb
+*.duckdb.wal
+
+.venv/
+__pycache__/
+*.pyc
+*.docx
